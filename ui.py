@@ -5,7 +5,41 @@ def apply_custom_css():
     st.markdown("""
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+      
+    [data-testid="InputInstructions"] {
+        display: none !important;
+    }
+    .response-wrap { position: relative; }
 
+        .mic-overlay {
+        position: absolute;
+        bottom: 12px;
+        right: 12px;
+        z-index: 10;
+        width: 64px;
+        height: 26px;
+    }
+
+    .mic-overlay .stButton > button,
+    .mic-overlay iframe {
+        width: 64px !important;
+        height: 26px !important;
+        min-height: 26px !important;
+        padding: 0 !important;
+        border-radius: 999px !important;
+        background: var(--accent) !important;
+        border: none !important;
+        color: #fff !important;
+        font-size: 10.5px !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.2px !important;
+        animation: dictate-pulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes dictate-pulse {
+        0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(232, 56, 79, 0.45); }
+        50% { opacity: 0.72; box-shadow: 0 0 0 6px rgba(232, 56, 79, 0); }
+    }
     :root {
         --bg-base: #0b0b0f;
         --text-primary: #f5f5f7;

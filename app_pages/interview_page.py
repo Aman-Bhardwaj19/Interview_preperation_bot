@@ -1,10 +1,10 @@
 import streamlit as st
 from ui import apply_custom_css, render_score_gauge, render_progress_bar, render_segmented_toggle
 from database import save_interview
-from gemini_service import generate_questions, evaluate_answer, generate_final_report, extract_score, strip_html
-from voice_utils import recognize_speech_live
+from gemini_service import generate_questions, evaluate_answer, generate_final_report, extract_score, strip_html, transcribe_audio
+from voice_utils import recognize_speech_from_bytes
 from app_pages import history_page
-
+from streamlit_mic_recorder import mic_recorder
 
 JOB_ROLE_OPTIONS = [
     "Software Engineer", "Frontend Developer", "Backend Developer",
@@ -126,6 +126,20 @@ def _render_question_screen():
     question = strip_html(st.session_state.questions[idx])
     total = len(st.session_state.questions)
     answer_key = f"answer_input_{idx}"
+    clear_flag_key = f"clear_requested_{idx}"
+    pending_transcript_key = f"pending_transcript_{idx}"
+
+    # Apply any pending clear or transcript BEFORE the text_area widget is created.
+    # These are the ONLY places answer_key is ever written to directly.
+    if st.session_state.get(clear_flag_key):
+        st.session_state[answer_key] = ""
+        st.session_state[clear_flag_key] = False
+
+    if st.session_state.get(pending_transcript_key):
+        existing = st.session_state.get(answer_key, "")
+        new_text = st.session_state[pending_transcript_key]
+        st.session_state[answer_key] = (existing + " " + new_text).strip() if existing else new_text
+        st.session_state[pending_transcript_key] = None
 
     render_progress_bar(idx + 1, total)
 
@@ -139,20 +153,49 @@ def _render_question_screen():
 
     with st.container(border=True):
         st.markdown('<div class="section-label">Your Response</div>', unsafe_allow_html=True)
+
+        current_text = st.session_state.get(answer_key, "")
+
+        st.markdown('<div class="response-wrap">', unsafe_allow_html=True)
         user_answer = st.text_area(
             "Type your answer below",
             key=answer_key,
             height=180,
-            placeholder="Write your answer here...",
+            placeholder="Write your answer here, or use the mic...",
             label_visibility="collapsed"
         )
 
+        # Mic overlay — only shown when the box is empty
+        if not current_text.strip():
+            st.markdown('<div class="mic-overlay">', unsafe_allow_html=True)
+            from streamlit_mic_recorder import mic_recorder
+            audio = mic_recorder(
+                start_prompt="Dictate",
+                stop_prompt="Stop",
+                just_once=True,
+                use_container_width=False,
+                format="wav",
+                key=f"mic_{idx}"
+            )
+            st.markdown('</div>', unsafe_allow_html=True)
+
+            if audio:
+                with st.spinner("Transcribing..."):
+                    transcribed, trans_error = transcribe_audio(audio['bytes'], mime_type="audio/wav")
+                if trans_error:
+                    st.warning(f"Transcription issue: {trans_error}")
+                elif transcribed:
+                    # Do NOT write to answer_key here — text_area already rendered above.
+                    # Store it as pending, then rerun; it gets applied at the top next run.
+                    st.session_state[pending_transcript_key] = transcribed
+                    st.rerun()
+
+        st.markdown('</div>', unsafe_allow_html=True)
+
         col1, col2, col3 = st.columns([1, 1.4, 1])
         with col1:
-            if st.button("Voice Answer", use_container_width=True):
-                text = recognize_speech_live()
-                if text:
-                    st.session_state[answer_key] = text
+            if st.button("Clear Response", use_container_width=True):
+                st.session_state[clear_flag_key] = True
                 st.rerun()
 
         with col2:

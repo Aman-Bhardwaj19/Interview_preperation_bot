@@ -59,6 +59,31 @@ def generate_questions(job_role, interview_type, num_questions=5, domain=None):
     questions = [strip_html(q.strip()) for q in result.split('\n') if q.strip()]
     return questions[:num_questions], None
 
+def transcribe_audio(audio_bytes, mime_type="audio/wav"):
+    if client is None:
+        return None, "Gemini client not configured. Check GOOGLE_API_KEY."
+
+    try:
+        from google.genai import types
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=[
+                types.Part.from_bytes(data=audio_bytes, mime_type=mime_type),
+                "Transcribe this audio exactly as spoken. Use natural punctuation "
+                "(commas, periods, question marks) and correct capitalization. "
+                "If there is no clear speech in the audio (silence, background noise, "
+                "or unintelligible sound only), respond with exactly: NO_SPEECH_DETECTED "
+                "Output ONLY the transcription or NO_SPEECH_DETECTED — no preamble, no labels, no other text."
+            ]
+        )
+        if response.text:
+            text = response.text.strip()
+            if text == "NO_SPEECH_DETECTED" or not text:
+                return None, None
+            return text, None
+        return None, "Transcription was empty or blocked."
+    except Exception as e:
+        return None, f"Transcription error: {str(e)}"
 
 def evaluate_answer(job_role, interview_type, question, user_answer, domain=None):
     criteria = (

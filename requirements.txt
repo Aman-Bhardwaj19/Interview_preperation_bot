@@ -6,3 +6,4 @@ google-genai
 python-dotenv
 supabase
 streamlit-cookies-controller
+streamlit-mic-recorder
